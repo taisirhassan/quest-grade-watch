@@ -14,7 +14,7 @@ Quest Grade Watch is unofficial and is not affiliated with the University of Wat
 You'll need Windows, macOS or Linux, [Node.js 24 or newer](https://nodejs.org/) with npm, and Google Chrome or Microsoft Edge installed in its usual location. Linux also needs a desktop with notifications, systemd user timers and `notify-send` (`libnotify-bin` on Ubuntu).
 
 1. Open [quest-grade-watch on GitHub](https://github.com/taisirhassan/quest-grade-watch). Choose **Code → Download ZIP**. Extract the ZIP and put the folder somewhere you'll keep it.
-2. Open Command Prompt on Windows or Terminal on macOS or Linux. Type `cd ` with a space after it, drag the folder containing `package.json` into the window and press Enter.
+2. Open Command Prompt on Windows or Terminal on macOS or Linux. Type `cd ` with a space after it (`cd /d ` on Windows), drag the folder containing `package.json` into the window and press Enter.
 3. Run these commands one at a time.
 
    ```sh
@@ -42,7 +42,7 @@ Once every watched course has a final grade, the watcher stops reading Quest. Af
 - **macOS:** double-click `Log in to Quest.command` in the project folder. If macOS blocks it because you downloaded the ZIP, use the next option.
 - **Any system:** run `npm start` from the project folder.
 
-**Next term**, run `npm run setup` and choose the new term. This replaces the previous term's watch.
+**Next term**, run `npm run setup` and choose the new term. This replaces the previous term's watch, including any alerts it hadn't delivered yet.
 
 ## Commands
 

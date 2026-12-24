@@ -1,11 +1,12 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
 
 const SQLITE_BUSY = 5;
 
-/** Parsed JSON, or null when the file does not exist. Corrupt files throw. */
-export function readJson<T>(path: string): T | null {
+/** Saved data that matches the schema, or null when the file does not exist. Anything else throws. */
+export function readSaved<Schema extends z.ZodType>(path: string, schema: Schema): z.infer<Schema> | null {
   let text: string;
   try {
     text = readFileSync(path, 'utf8');
@@ -13,7 +14,15 @@ export function readJson<T>(path: string): T | null {
     if (hasCode(error, 'ENOENT')) return null;
     throw error;
   }
-  return JSON.parse(text) as T;
+  let saved: unknown;
+  try {
+    saved = JSON.parse(text);
+  } catch {
+    throw new Error(`${path} is not valid JSON.`);
+  }
+  const result = schema.safeParse(saved);
+  if (!result.success) throw new Error(`${path} has a problem:\n${z.prettifyError(result.error)}`);
+  return result.data;
 }
 
 const hasCode = (error: unknown, code: string) => error instanceof Error && 'code' in error && error.code === code;

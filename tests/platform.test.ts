@@ -19,34 +19,39 @@ test('quotes arguments for Windows and systemd', () => {
   assert.equal(quoteUnitArgument('/home/a b/100%/$x'), '"/home/a b/100%%/$$x"');
 });
 
-test('the scheduler really runs a job from a folder with spaces, then stops it', { ...real, timeout: 300_000 }, async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'qgw real test '));
-  const script = join(folder, 'job.mjs');
-  const output = join(folder, 'ran.txt');
-  writeFileSync(script, `import { writeFileSync } from 'node:fs'; writeFileSync(process.argv[2], process.argv[3]);`);
+// Does what a real check does: alert, record it, and turn the schedule off from inside once finished.
+const JOB = `
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+const [output, name, source] = process.argv.slice(2);
+const { platform } = await import(source);
+const runs = existsSync(output) ? JSON.parse(readFileSync(output, 'utf8')) : [];
+const alert = await platform.notify('CS 135: 71 → 72', '"Quotes" & <tags>').then(() => 'sent', String);
+writeFileSync(output, JSON.stringify([...runs, alert]));
+if (runs.length) platform.unschedule(name);
+`;
+
+test('a scheduled job runs repeatedly, sends alerts and can stop itself', { ...real, timeout: 400_000 }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'qgw test é '));
+  const [script, output] = [join(folder, 'job.mjs'), join(folder, 'runs.json')];
+  const source = new URL('../src/platform/index.ts', import.meta.url).href;
   const name = `quest-grade-watch-test-${process.pid}`;
+  writeFileSync(script, JOB);
+  const runs = (): string[] => (existsSync(output) ? JSON.parse(readFileSync(output, 'utf8') || '[]') : []);
   try {
-    platform.schedule({ name, command: [process.execPath, script, output, 'replaced'], minutes: 60 });
-    platform.schedule({ name, command: [process.execPath, script, output, 'it ran'], minutes: 1 });
+    platform.schedule({ name, command: [process.execPath, script, 'an earlier schedule'], minutes: 60 });
+    platform.schedule({ name, command: [process.execPath, script, output, name, source], minutes: 1 });
     assert.equal(platform.isScheduled(name), true);
-    for (let i = 0; i < 130 && !existsSync(output); i += 1) await sleep(1000);
-    assert.equal(readFileSync(output, 'utf8'), 'it ran', 'the second schedule replaced the first');
-    rmSync(output);
-    for (let i = 0; i < 130 && !existsSync(output); i += 1) await sleep(1000);
-    assert.equal(existsSync(output), true, 'it runs again, not just once');
     if (process.platform === 'win32') {
       const duration = execFileSync('powershell.exe', ['-NoProfile', '-Command',
         `(Get-ScheduledTask -TaskName '${name}').Triggers[0].Repetition.Duration`], { encoding: 'utf8' });
       assert.equal(duration.trim(), '', 'an empty duration repeats with no end date');
     }
+    for (let i = 0; i < 300 && runs().length < 2; i += 1) await sleep(1000);
+    assert.deepEqual(runs(), ['sent', 'sent']);
+    for (let i = 0; i < 30 && platform.isScheduled(name); i += 1) await sleep(1000);
+    assert.equal(platform.isScheduled(name), false, 'the job stopped itself');
   } finally {
-    platform.unschedule(name);
+    platform.unschedule(name); // Stopping twice is fine.
+    rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
-  assert.equal(platform.isScheduled(name), false);
-  platform.unschedule(name); // Stopping twice is fine.
-  rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-});
-
-test('the system accepts a notification', { ...real, timeout: 60_000 }, async () => {
-  await platform.notify('Quest Grade Watch test', 'CS 135: 71 → 72 & "quotes" <ok>');
 });

@@ -1,15 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium, type BrowserContext, type Frame, type Page } from 'playwright-core';
 import { paths } from './config.ts';
-import { readJson, writeJson } from './files.ts';
-import type { Config, GradeRow, ReadResult } from './types.ts';
+import { readSaved, writeJson } from './files.ts';
+import { CookiesSchema, type Config, type GradeRow, type ReadResult } from './types.ts';
 
 const POLL_MS = 1000;
 const LOGIN_SETTLE_MS = 15_000; // Single sign-on may bounce through the login host and come straight back.
 const REOPEN_AFTER_MS = 20_000;
 const MAX_REOPENS = 2;
-
-type Cookies = Awaited<ReturnType<BrowserContext['cookies']>>;
 
 export async function openBrowser(browser: Config['browser'], { headless }: { headless: boolean }): Promise<BrowserContext> {
   const context = await chromium.launchPersistentContext(paths.profile, {
@@ -19,7 +17,7 @@ export async function openBrowser(browser: Config['browser'], { headless }: { he
   });
   // Browsers drop session cookies on exit, so restore the ones saved after the last good read.
   try {
-    const cookies = readJson<Cookies>(paths.session);
+    const cookies = readSaved(paths.session, CookiesSchema);
     if (cookies?.length) await context.addCookies(cookies);
   } catch {
     // A damaged saved login only means signing in again, which the login check reports.
@@ -161,15 +159,20 @@ function inspectDocument(term: string): View | null {
     const gradeAt = header.indexOf('Grade');
     const descriptionAt = header.indexOf('Description');
     const basisAt = header.indexOf('Formal Description');
-    // A hidden course or grade means the table is not ready, and part of a table must not pass for all of it.
-    if (rows.slice(top + 1).some((cells) => cells.length === header.length && (cells[courseAt] === null || cells[gradeAt] === null))) continue;
-    const found = rows.slice(top + 1)
-      .filter((cells) => cells.length === header.length)
-      .filter((cells) => cells[basisAt] !== 'Non-Graded Component') // Tutorials and other parts without a mark.
-      .map((cells) => ({
-        course: cells[courseAt] ?? '', description: cells[descriptionAt] ?? '', grade: cells[gradeAt] ?? '',
-      }))
-      .filter(({ course }) => /^[A-Z]+ \d+[A-Z]*$/.test(course));
+    const found: GradeRow[] = [];
+    let complete = true;
+    for (const cells of rows.slice(top + 1)) {
+      const course = cells[courseAt];
+      const grade = cells[gradeAt];
+      if (cells.every((text) => text === '') || cells[basisAt] === 'Non-Graded Component') continue;
+      // Part of a table must never pass for all of it, so one unreadable row means it is not ready.
+      if (cells.length !== header.length || !course || !/^[A-Z]+ \d+[A-Z]*$/.test(course) || typeof grade !== 'string') {
+        complete = false;
+        break;
+      }
+      found.push({ course, description: cells[descriptionAt] ?? '', grade });
+    }
+    if (!complete) continue;
     if (!found.length) continue;
     const rightTerm = body.includes(`Class Grades - ${term}`) || body.includes(`${term} |`);
     return rightTerm ? { kind: 'grades', rows: found } : { kind: 'other-term' };

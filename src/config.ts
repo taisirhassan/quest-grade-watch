@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { readJson, writeJson } from './files.ts';
+import { readSaved, writeJson } from './files.ts';
 import { findBrowser, platform } from './platform/index.ts';
-import type { Config } from './types.ts';
+import { BrowserSchema, ConfigSchema, type Config } from './types.ts';
 
 export const HOME = process.env.QGW_HOME || platform.home;
 
@@ -15,18 +15,11 @@ export const paths = {
   log: join(HOME, 'watch.log'),
 };
 
-export const DEFAULTS = {
-  url: 'https://quest.pecs.uwaterloo.ca/psc/SS/ACADEMIC/SA/c/NUI_FRAMEWORK.PT_AGSTARTPAGE_NUI.GBL?CONTEXTIDPARAMS=TEMPLATE_ID%3aPTPPNAVCOL&scname=ADMN_GRADES&PanelCollapsible=Y&PTPPB_GROUPLET_ID=UWSA_GRADES&CRefName=ADMN_NAVCOLL_4&AJAXTransfer=Y',
-  showGrades: true,
-  intervalMinutes: 30,
-  ntfyServer: 'https://ntfy.sh',
-} satisfies Partial<Config>;
+// Settings saved before Chrome was supported do not name a browser.
+const SavedConfigSchema = ConfigSchema.extend({ browser: BrowserSchema.default(() => findBrowser()) });
 
 /** Saved settings, or null before setup. */
-export function loadConfig(): Config | null {
-  const saved = readJson<Omit<Config, 'browser'> & Partial<Config>>(paths.config);
-  return saved && { ...DEFAULTS, ...saved, browser: saved.browser ?? findBrowser() };
-}
+export const loadConfig = (): Config | null => readSaved(paths.config, SavedConfigSchema);
 
 export const saveConfig = (config: Config) => writeJson(paths.config, config);
 

@@ -185,13 +185,13 @@ test('a channel that fails gets grades in order later, but problem alerts still 
   assert.deepEqual(phone, ['login', 'MATH 137: 71', 'MATH 137: 71 → 72']);
 });
 
-test('alerts can leave out the mark and the phone', () => {
+test('turning grades off also covers alerts that are already queued', async () => {
   const state = started();
-  applyResult(state, table({ 'MATH 137': '91' }), { ...config, showGrades: false, ntfyTopic: null });
-  assert.deepEqual(state.outbox.map(({ title, channels }) => ({ title, channels })), [
-    { title: 'MATH 137 grade posted', channels: ['computer'] },
-  ]);
-  assert.doesNotMatch(JSON.stringify(state.outbox), /91/);
+  applyResult(state, table({ 'MATH 137': '91' }), config);
+  const sent: string[] = [];
+  const send = async ({ title, message }: { title: string; message: string }) => { sent.push(`${title} | ${message}`); };
+  await deliverAlerts(state, { ...config, showGrades: false }, { log: () => {}, via: { computer: send, phone: send } });
+  assert.deepEqual(sent, Array(2).fill('MATH 137 grade posted | MATH 137 name. Open Quest to see it.'));
 });
 
 test('an empty course list never counts as finished', () => {

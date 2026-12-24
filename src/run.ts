@@ -1,10 +1,10 @@
 import { paths } from './config.ts';
-import { acquireLock, readJson, remove, tempFor, writeJson } from './files.ts';
+import { acquireLock, readSaved, remove, tempFor, writeJson } from './files.ts';
 import { deliverAlerts } from './notify.ts';
 import { applyResult, newState } from './watch.ts';
-import type { Config, Log, ReadResult, Senders, State } from './types.ts';
+import { StateSchema, type Config, type Log, type ReadResult, type Senders, type State } from './types.ts';
 
-export const loadState = (): State => ({ ...newState(), ...readJson<Partial<State>>(paths.state) });
+export const loadState = (): State => readSaved(paths.state, StateSchema) ?? newState();
 
 interface RunOptions {
   login: boolean;

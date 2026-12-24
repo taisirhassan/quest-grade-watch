@@ -121,12 +121,9 @@ async function setup(): Promise<Config> {
 }
 
 async function login(config: Config): Promise<void> {
-  const before = loadState();
-  if (before.done && !before.outbox.length) {
-    console.log(`Every ${config.term} grade you were watching is in. To watch another term, run "npm run setup".`);
-    return;
+  if (!loadState().done) {
+    console.log('Sign in to Quest in the browser window. It closes by itself once your grades load.');
   }
-  console.log('Sign in to Quest in the browser window. It closes by itself once your grades load.');
   const result = await run(config, { login: true });
   if (!result) throw new Error(BUSY);
   if (!result.ok) throw new Error(`Could not read your grades (${result.summary}).`);
@@ -136,7 +133,7 @@ async function login(config: Config): Promise<void> {
   }
   if (!done) console.log(`Done. Checking every ${config.intervalMinutes} minutes while this ${platform.computer} is awake.`);
   else if (outbox.length) console.log('All your grades are in. Some alerts could not be sent yet and will be retried.');
-  else console.log('All your grades are in, so there is nothing left to watch.');
+  else console.log(`Every ${config.term} grade you were watching is in. To watch another term, run "npm run setup".`);
 }
 
 const commands: Record<string, () => Promise<unknown>> = {
@@ -185,6 +182,8 @@ try {
   await command();
   process.exit(0); // A hung browser would otherwise keep this process, and the next checks, waiting.
 } catch (error) {
+  // Nobody sees the output of a background check, so its problems go in the log.
+  if (process.argv[2] === 'check') log(`error: ${messageOf(error)}`);
   console.error(messageOf(error));
   process.exit(1);
 }

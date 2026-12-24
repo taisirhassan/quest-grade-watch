@@ -8,9 +8,13 @@ import type { Platform } from './types.ts';
 const UNITS = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'systemd', 'user');
 const systemctl = (...args: string[]) => execFileSync('systemctl', ['--user', ...args], { stdio: 'pipe' });
 
+const quote = (text: string) => `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%')}"`;
+
 /** Quote one ExecStart argument, so systemd does not expand anything in it. */
-export const quoteUnitArgument = (text: string) => `"${text
-  .replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('%', '%%').replaceAll('$', () => '$$')}"`;
+export const quoteUnitArgument = (text: string) => quote(text.replaceAll('$', () => '$$'));
+
+/** systemd does not see variables set only in a shell, and this one decides where the saved login is. */
+const environment = () => (process.env.XDG_STATE_HOME ? `Environment=${quote(`XDG_STATE_HOME=${process.env.XDG_STATE_HOME}`)}\n` : '');
 
 function isScheduled(name: string): boolean {
   try {
@@ -43,7 +47,7 @@ Description=${name}
 
 [Service]
 Type=oneshot
-ExecStart=${command.map(quoteUnitArgument).join(' ')}
+${environment()}ExecStart=${command.map(quoteUnitArgument).join(' ')}
 `);
     writeFileSync(join(UNITS, `${name}.timer`), `[Unit]
 Description=${name} schedule
@@ -51,6 +55,7 @@ Description=${name} schedule
 [Timer]
 OnActiveSec=${seconds}
 OnUnitActiveSec=${seconds}
+AccuracySec=10s
 
 [Install]
 WantedBy=timers.target

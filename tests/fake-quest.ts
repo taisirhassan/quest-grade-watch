@@ -49,6 +49,8 @@ before(async () => {
       '/logged-off': `<p>You have been logged off due to inactivity.</p>${gradesPage('Fall 2026')}`,
       '/second-password': `<input type="password" hidden><input type="password">${gradesPage('Fall 2026')}`,
       '/hidden-grade': gradesPage('Fall 2026').replace('<td><b>72</b></td>', '<td style="display:none"><b>72</b></td>'),
+      '/unnamed-course': gradesPage('Fall 2026').replace('<a href="#">MATH 137</a>', ''),
+      '/missing-cell': gradesPage('Fall 2026').replace('<td>0.50</td>', ''),
       '/no-units': gradesPage('Fall 2026').replaceAll('<td>0.50</td>', '<td></td>'),
       '/empty': '<p>Quest home</p>',
       '/login': '<form><input type="password"></form>',

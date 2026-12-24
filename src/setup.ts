@@ -1,5 +1,5 @@
-import { DEFAULTS, newTopic } from './config.ts';
-import type { Config } from './types.ts';
+import { newTopic } from './config.ts';
+import { ConfigSchema, type Config } from './types.ts';
 
 export type Ask = (question: string) => Promise<string>;
 
@@ -45,5 +45,6 @@ export async function askSettings(ask: Ask, old: Config | null, browser: Config[
   const watch = await askUntil(ask, 'Courses, such as CS 135, MATH 137 [all of them]: ', [], parseCourses);
   const phone = await askUntil(ask, 'Send alerts to your phone too, with the free ntfy app? [y/N]: ', false, parseYesNo);
   const showGrades = await askUntil(ask, 'Show the grade itself in alerts? [Y/n]: ', true, parseYesNo);
-  return { ...DEFAULTS, ...old, term, watch, browser, showGrades, ntfyTopic: phone ? old?.ntfyTopic ?? newTopic() : null };
+  const ntfyTopic = phone ? old?.ntfyTopic ?? newTopic() : null;
+  return ConfigSchema.parse({ ...old, term, watch, browser, showGrades, ntfyTopic });
 }

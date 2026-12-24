@@ -35,12 +35,14 @@ export async function deliverAlerts(
 ): Promise<void> {
   const failed = new Set<Channel>();
   for (const alert of state.outbox) {
+    // Decided now rather than when queued, so turning grades off also covers alerts still waiting.
+    const text = config.showGrades ? alert : { ...alert, ...alert.withoutGrade };
     // Phone alerts may have been turned off since this one was queued.
     if (!config.ntfyTopic) alert.channels = alert.channels.filter((name) => name !== 'phone');
     for (const channel of [...alert.channels]) {
       if (failed.has(channel) && !alert.untilGoodRead) continue;
       try {
-        await via[channel](alert, config);
+        await via[channel](text, config);
         alert.channels = alert.channels.filter((name) => name !== channel);
         save();
       } catch (error) {
