@@ -1,0 +1,28 @@
+{
+  "name": "quest-grade-watch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alerts when final grades post on the University of Waterloo's Quest",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/cli.ts start",
+    "setup": "node src/cli.ts setup",
+    "check": "node src/cli.ts check",
+    "status": "node src/cli.ts status",
+    "test-alert": "node src/cli.ts test-alert",
+    "stop": "node src/cli.ts stop",
+    "uninstall-watcher": "node src/cli.ts uninstall",
+    "test": "tsc && node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}
