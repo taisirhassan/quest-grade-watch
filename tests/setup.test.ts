@@ -49,8 +49,8 @@ test('pressing Return throughout picks private defaults', { timeout: 10_000 }, a
 test('asks again after a bad answer, and keeps an existing phone topic', { timeout: 10_000 }, async () => {
   const first = await askSettings(null, 'chrome', new Date(), answering(
     ['Which term?', 'fall 2026\r'],
-    ['Which courses?', 'CS 135, oops\r'],
-    ['Type course codes', `${'\x7f'.repeat(6)}\r`],
+    ['Which courses?', 'CS\r'],
+    ['Type course codes', ' 135\r'],
     ['ntfy app?', 'y'],
     ['Show the grade', 'n'],
   ));

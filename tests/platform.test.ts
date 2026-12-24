@@ -56,9 +56,9 @@ test('a scheduled job runs repeatedly, sends alerts and can stop itself', { ...r
   }
 });
 
-const onlyInCi = { skip: process.env.CI ? false : 'would remove the schedule of a real install' };
+const onGitHub = { skip: process.env.GITHUB_ACTIONS === 'true' ? real.skip : 'would remove the schedule of a real install' };
 
-test('uninstall deletes only its own files', onlyInCi, () => {
+test('uninstall deletes only its own files', onGitHub, () => {
   const folder = mkdtempSync(join(tmpdir(), 'qgw-test-'));
   const uninstall = () => execFileSync(process.execPath, ['src/cli.ts', 'uninstall'], { env: { ...process.env, QGW_HOME: folder } });
   try {

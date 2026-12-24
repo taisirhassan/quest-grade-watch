@@ -107,8 +107,9 @@ async function setup(): Promise<Config> {
   // Saved only now, so background checks keep the old settings until every question is answered.
   exclusively(() => {
     const state = old?.term === config.term ? loadState() : newState();
+    const outbox = state.outbox.filter((alert) => !alert.untilGoodRead);
     saveConfig(config);
-    writeJson(paths.state, { ...state, done: false, pending: null });
+    writeJson(paths.state, { ...state, done: false, pending: null, outbox });
   });
   await sendTest(config).catch((error) => console.log(`The test alert failed: ${messageOf(error)}`));
   console.log(`No alert on your ${platform.computer}? ${platform.alertHelp}\n`);
