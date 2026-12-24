@@ -31,7 +31,7 @@ export const QueuedAlertSchema = AlertTextSchema.extend({
   channels: z.array(ChannelSchema),
   /** What to send instead when grades are to be left out. */
   withoutGrade: z.object({ title: z.string(), message: z.string() }).optional(),
-  /** Set on alerts that stop being true once a read succeeds. */
+  /** Set on alerts that are out of date once a later read succeeds. */
   untilGoodRead: z.boolean().optional(),
 });
 export type QueuedAlert = z.infer<typeof QueuedAlertSchema>;

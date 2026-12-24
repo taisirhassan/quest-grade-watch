@@ -30,10 +30,10 @@ export function applyResult(state: State, result: ReadResult, config: AlertConfi
     const done = !pending.length;
     const firstRead = !state.grades;
     Object.assign(state, { grades, pending, done, failures: 0, problemAlerts: {}, lastOkAt: now });
-    // A problem alert that never got through is out of date now.
+    // Problem and completion alerts that never got through are out of date now.
     state.outbox = state.outbox.filter((alert) => !alert.untilGoodRead);
     for (const event of events) queueAlert(state, config, { ...describe(event), priority: 4 });
-    if (done && !firstRead) queueAlert(state, config, { title: 'All grades are in', message: 'Nothing left to check.' });
+    if (done && !firstRead) queueAlert(state, config, { title: 'All grades are in', message: 'Nothing left to check.', untilGoodRead: true });
     return `ok: ${events.map((e) => `${e.course} ${e.previous ? 'changed' : 'posted'}`).join(', ') || 'no change'}`;
   }
 

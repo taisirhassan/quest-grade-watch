@@ -51,6 +51,8 @@ before(async () => {
       '/hidden-grade': gradesPage('Fall 2026').replace('<td><b>72</b></td>', '<td style="display:none"><b>72</b></td>'),
       '/unnamed-course': gradesPage('Fall 2026').replace('<a href="#">MATH 137</a>', ''),
       '/missing-cell': gradesPage('Fall 2026').replace('<td>0.50</td>', ''),
+      '/blank-row': gradesPage('Fall 2026').replace(/<tr><td><a href="#">MATH 137.*/, `<tr>${'<td>&nbsp;</td>'.repeat(6)}</tr>`),
+      '/spacer-row': gradesPage('Fall 2026').replace('<tr><td>PHIL', '<tr><td colspan="6">&nbsp;</td></tr><tr><td>PHIL'),
       '/no-units': gradesPage('Fall 2026').replaceAll('<td>0.50</td>', '<td></td>'),
       '/empty': '<p>Quest home</p>',
       '/login': '<form><input type="password"></form>',

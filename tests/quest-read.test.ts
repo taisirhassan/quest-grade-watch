@@ -25,6 +25,8 @@ test('reads grades through every route, and tells logout apart from a broken pag
       ['/hidden-grade', noTable('/hidden-grade'), 'one grade cell hidden'],
       ['/unnamed-course', noTable('/unnamed-course'), 'a row whose course has not loaded'],
       ['/missing-cell', noTable('/missing-cell'), 'a row with a cell missing'],
+      ['/blank-row', noTable('/blank-row'), 'a course row that has not loaded at all'],
+      ['/spacer-row', expected, 'a blank line across the table'],
       ['/no-units', expected, 'courses whose units have not loaded still count'],
       ['/expired', { status: 'login' }, 'logout notice above an old table'],
       ['/logged-off', { status: 'login' }, 'logged-off notice above an old table'],

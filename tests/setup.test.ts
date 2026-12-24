@@ -3,18 +3,19 @@ import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { askSettings, likelyTerm, parseCourses, parseTerm } from '../src/setup.ts';
 
-const RETURN = '\r';
-const CTRL_C = '\x03';
-
-/** Answer the questions by pressing keys, one entry each time a prompt is ready for input. */
-function pressing(...keys: string[]) {
+/** Type each answer once its question, or complaint, is on screen. */
+function answering(...script: [prompt: string, keys: string][]) {
   const input = new PassThrough();
-  const output = new PassThrough().resume();
-  const timer = setInterval(() => {
-    const next = keys.shift();
-    if (next === undefined) clearInterval(timer);
-    else input.write(next);
-  }, 100);
+  const output = new PassThrough().setEncoding('utf8');
+  let screen = '';
+  output.on('data', (text: string) => {
+    screen += text;
+    const [prompt, keys] = script[0] ?? [];
+    if (!prompt || !keys || !screen.includes(prompt)) return;
+    script.shift();
+    screen = '';
+    setImmediate(() => input.write(keys));
+  });
   return { input, output };
 }
 
@@ -35,25 +36,36 @@ test('tidies terms and course codes, and rejects anything else', () => {
   assert.equal(parseCourses('CS 135, calculus'), null);
 });
 
-test('pressing Return throughout picks private defaults', async () => {
-  const config = await askSettings(null, 'chrome', new Date(2026, 11, 24), pressing(RETURN, RETURN, RETURN, RETURN));
+test('pressing Return throughout picks private defaults', { timeout: 10_000 }, async () => {
+  const config = await askSettings(null, 'chrome', new Date(2026, 11, 24), answering(
+    ['Which term?', '\r'], ['Which courses?', '\r'], ['ntfy app?', '\r'], ['Show the grade', '\r'],
+  ));
   assert.equal(config.term, 'Fall 2026');
   assert.deepEqual(config.watch, []);
   assert.equal(config.ntfyTopic, null);
   assert.equal(config.showGrades, true);
 });
 
-test('asks again after a bad answer, and keeps an existing phone topic', async () => {
-  const first = await askSettings(null, 'chrome', new Date(), pressing('fall 2026', RETURN, 'CS 135, oops', RETURN, '\x7f'.repeat(6), RETURN, 'y', 'n'));
+test('asks again after a bad answer, and keeps an existing phone topic', { timeout: 10_000 }, async () => {
+  const first = await askSettings(null, 'chrome', new Date(), answering(
+    ['Which term?', 'fall 2026\r'],
+    ['Which courses?', 'CS 135, oops\r'],
+    ['Type course codes', `${'\x7f'.repeat(6)}\r`],
+    ['ntfy app?', 'y'],
+    ['Show the grade', 'n'],
+  ));
   assert.equal(first.term, 'Fall 2026');
   assert.deepEqual(first.watch, ['CS 135']);
   assert.equal(first.showGrades, false);
   assert.match(first.ntfyTopic ?? '', /^qgw-[0-9a-f]{32}$/);
-  const second = await askSettings(first, 'chrome', new Date(), pressing('Winter 2027', RETURN, RETURN, 'y', RETURN));
+  const second = await askSettings(first, 'chrome', new Date(), answering(
+    ['Which term?', 'Winter 2027\r'], ['Which courses?', '\r'], ['ntfy app?', 'y'], ['Show the grade', '\r'],
+  ));
   assert.equal(second.term, 'Winter 2027');
   assert.equal(second.ntfyTopic, first.ntfyTopic);
 });
 
-test('Ctrl+C cancels setup', async () => {
-  await assert.rejects(askSettings(null, 'chrome', new Date(), pressing(RETURN, CTRL_C)), /cancelled/);
+test('Ctrl+C cancels setup', { timeout: 10_000 }, async () => {
+  const io = answering(['Which term?', '\r'], ['Which courses?', '\x03']);
+  await assert.rejects(askSettings(null, 'chrome', new Date(), io), /cancelled/);
 });

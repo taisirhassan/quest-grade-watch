@@ -164,7 +164,8 @@ function inspectDocument(term: string): View | null {
     for (const cells of rows.slice(top + 1)) {
       const course = cells[courseAt];
       const grade = cells[gradeAt];
-      if (cells.every((text) => text === '') || cells[basisAt] === 'Non-Graded Component') continue;
+      const spacer = cells.length !== header.length && cells.every((text) => text === '');
+      if (spacer || cells[basisAt] === 'Non-Graded Component') continue;
       // Part of a table must never pass for all of it, so one unreadable row means it is not ready.
       if (cells.length !== header.length || !course || !/^[A-Z]+ \d+[A-Z]*$/.test(course) || typeof grade !== 'string') {
         complete = false;
@@ -172,8 +173,7 @@ function inspectDocument(term: string): View | null {
       }
       found.push({ course, description: cells[descriptionAt] ?? '', grade });
     }
-    if (!complete) continue;
-    if (!found.length) continue;
+    if (!complete || !found.length) continue;
     const rightTerm = body.includes(`Class Grades - ${term}`) || body.includes(`${term} |`);
     return rightTerm ? { kind: 'grades', rows: found } : { kind: 'other-term' };
   }

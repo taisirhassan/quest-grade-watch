@@ -1,10 +1,9 @@
-import { appendFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, readdirSync, rmdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { confirm } from '@clack/prompts';
 import type { BrowserContext } from 'playwright-core';
 import { HOME, loadConfig, paths, saveConfig } from './config.ts';
-import { acquireLock, remove, writeJson } from './files.ts';
+import { acquireLock, remove, tempFor, writeJson } from './files.ts';
 import { deliverAlerts, queueAlert } from './notify.ts';
 import { findBrowser, platform } from './platform/index.ts';
 import { openBrowser, readGrades, saveSession } from './quest.ts';
@@ -162,9 +161,11 @@ const commands: Record<string, () => Promise<unknown>> = {
     exclusively(() => {
       platform.unschedule(JOB);
       // The lock file goes last: it is in use until everything else is gone.
-      for (const name of readdirSync(HOME)) if (join(HOME, name) !== paths.lock) remove(join(HOME, name));
+      for (const path of Object.values(paths)) if (path !== paths.lock) [path, tempFor(path)].forEach(remove);
     });
-    remove(HOME);
+    remove(paths.lock);
+    // QGW_HOME can be any folder, so leave it if it holds anything else.
+    if (!readdirSync(HOME).length) rmdirSync(HOME);
     console.log('Stopped, and deleted the settings and saved Quest login. You can delete this folder now.');
   },
 };

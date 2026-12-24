@@ -5,7 +5,7 @@ Get an alert on your computer when a final grade appears on Waterloo's Quest, an
 > **CS 135: 88**
 > Designing Functional Programs grade posted.
 
-If a mark changes while you're still waiting for other grades, you'll see the old and new marks.
+If a mark changes while you're still waiting for other grades, the alert shows the old and new marks. You can also leave marks out of alerts.
 
 Quest Grade Watch is unofficial and is not affiliated with the University of Waterloo. You're responsible for following [Waterloo's computing and network guidelines](https://uwaterloo.ca/information-systems-technology/about/policies-standards-and-guidelines/campus-computing-and-network/guidelines-use-waterloo-computing-and-network-resources). Please check no more often than once every 30 minutes.
 

@@ -209,3 +209,17 @@ test('phone alerts queued before the phone was turned off are dropped', async ()
   assert.deepEqual(sent, ['computer']);
   assert.equal(state.outbox.length, 0);
 });
+
+test('letter grades from Laurier and graduate results count as final', () => {
+  const state = started();
+  applyResult(state, table({ 'CS 135': 'B+', 'MATH 137': 'ACC', 'PHYS 121': 'T' }), config);
+  assert.deepEqual(titles(state), ['CS 135: B+', 'MATH 137: ACC', 'PHYS 121: T', 'All grades are in']);
+});
+
+test('an undelivered completion alert is dropped if another course is then watched', () => {
+  const state = started();
+  applyResult(state, table({ 'CS 135': '70', 'MATH 137': '80', 'PHYS 121': '77' }), config);
+  Object.assign(state, { done: false, pending: null }); // What setup does.
+  applyResult(state, table({ 'CS 135': '70', 'MATH 137': '80', 'PHYS 121': '77', 'PHIL 145': '' }), { ...config, watch: [...config.watch, 'PHIL 145'] });
+  assert.deepEqual(titles(state), ['CS 135: 70', 'MATH 137: 80', 'PHYS 121: 77']);
+});

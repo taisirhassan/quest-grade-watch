@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -10,7 +10,7 @@ import { quoteUnitArgument } from '../src/platform/linux.ts';
 import { quoteArgument } from '../src/platform/windows.ts';
 
 // These use the real scheduler and notifications, under a separate job name.
-const real = { skip: process.env.QGW_REAL_SYSTEM ? false : 'set QGW_REAL_SYSTEM=1 to run' };
+const real = { skip: process.env.QGW_REAL_SYSTEM === '1' ? false : 'set QGW_REAL_SYSTEM=1 to run' };
 
 test('quotes arguments for Windows and systemd', () => {
   assert.equal(quoteArgument('C:\\My Files\\node.exe'), '"C:\\My Files\\node.exe"');
@@ -53,5 +53,23 @@ test('a scheduled job runs repeatedly, sends alerts and can stop itself', { ...r
   } finally {
     platform.unschedule(name); // Stopping twice is fine.
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});
+
+const onlyInCi = { skip: process.env.CI ? false : 'would remove the schedule of a real install' };
+
+test('uninstall deletes only its own files', onlyInCi, () => {
+  const folder = mkdtempSync(join(tmpdir(), 'qgw-test-'));
+  const uninstall = () => execFileSync(process.execPath, ['src/cli.ts', 'uninstall'], { env: { ...process.env, QGW_HOME: folder } });
+  try {
+    for (const name of ['config.json', 'session.json.tmp', 'watch.log', 'notes.txt']) writeFileSync(join(folder, name), '');
+    mkdirSync(join(folder, 'browser-profile'));
+    uninstall();
+    assert.deepEqual(readdirSync(folder), ['notes.txt']);
+    rmSync(join(folder, 'notes.txt'));
+    uninstall();
+    assert.equal(existsSync(folder), false);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
   }
 });

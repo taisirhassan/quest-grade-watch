@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 
 const SQLITE_BUSY = 5;
+const REPAIR = 'Fix the file, or delete it and run "npm start".';
 
 /** Saved data that matches the schema, or null when the file does not exist. Anything else throws. */
 export function readSaved<Schema extends z.ZodType>(path: string, schema: Schema): z.infer<Schema> | null {
@@ -18,10 +19,10 @@ export function readSaved<Schema extends z.ZodType>(path: string, schema: Schema
   try {
     saved = JSON.parse(text);
   } catch {
-    throw new Error(`${path} is not valid JSON.`);
+    throw new Error(`${path} is not valid JSON. ${REPAIR}`);
   }
   const result = schema.safeParse(saved);
-  if (!result.success) throw new Error(`${path} has a problem:\n${z.prettifyError(result.error)}`);
+  if (!result.success) throw new Error(`${path} has a problem:\n${z.prettifyError(result.error)}\n${REPAIR}`);
   return result.data;
 }
 

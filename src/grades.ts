@@ -1,10 +1,12 @@
 import type { GradeRow, Grades } from './types.ts';
 
-// From Waterloo's transcript legend. These hold a place until a real grade replaces them.
+// Codes from Waterloo's transcript legend, undergraduate and graduate. Placeholders stand in until a real grade.
 const PLACEHOLDERS = new Set(['INC', 'IP', 'MM', 'NG', 'UR']);
-const FINAL_CODES = new Set(['AEG', 'AUD', 'CR', 'DNW', 'FTC', 'NCR', 'NMR', 'RPL', 'WD', 'WF']);
+const FINAL_CODES = new Set(['ACC', 'AEG', 'AUD', 'CR', 'DNW', 'FTC', 'NAC', 'NCR', 'NMR', 'RPL', 'T', 'WD', 'WF']);
+// Courses taken at Laurier get letters.
+const LETTER = /^[A-DF][+-]?$/;
 
-const isFinal = (grade: string) => FINAL_CODES.has(grade) || (/^\d{1,3}$/.test(grade) && Number(grade) <= 100);
+const isFinal = (grade: string) => FINAL_CODES.has(grade) || LETTER.test(grade) || (/^\d{1,3}$/.test(grade) && Number(grade) <= 100);
 
 export interface GradeEvent extends GradeRow {
   /** The grade it replaced, or null when newly posted. */
