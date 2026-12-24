@@ -1,7 +1,7 @@
 import { appendFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { confirm } from '@clack/prompts';
 import type { BrowserContext } from 'playwright-core';
 import { HOME, loadConfig, paths, saveConfig } from './config.ts';
 import { acquireLock, remove, writeJson } from './files.ts';
@@ -98,26 +98,22 @@ async function sendTest(config: Config): Promise<void> {
 }
 
 async function setup(): Promise<Config> {
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    const old = loadConfig();
-    const config = await askSettings((question) => terminal.question(question), old, findBrowser());
-    if (config.ntfyTopic) {
-      console.log(`\nIn the ntfy app, subscribe to this topic and keep it private:\n\n  ${config.ntfyTopic}\n`);
-      await terminal.question('Press Return once you have subscribed. ');
-    }
-    // Saved only now, so background checks keep the old settings until every question is answered.
-    exclusively(() => {
-      const state = old?.term === config.term ? loadState() : newState();
-      saveConfig(config);
-      writeJson(paths.state, { ...state, done: false, pending: null });
-    });
-    await sendTest(config).catch((error) => console.log(`The test alert failed: ${messageOf(error)}`));
-    console.log(`No alert on your ${platform.computer}? ${platform.alertHelp}\n`);
-    return config;
-  } finally {
-    terminal.close();
+  const old = loadConfig();
+  const config = await askSettings(old, findBrowser());
+  if (config.ntfyTopic) {
+    console.log(`\nIn the ntfy app, subscribe to this topic and keep it private:\n\n  ${config.ntfyTopic}\n`);
+    const subscribed = await confirm({ message: 'Subscribed?', active: 'Yes', inactive: 'Cancel setup' });
+    if (subscribed !== true) throw new Error('Setup cancelled. Nothing was changed.');
   }
+  // Saved only now, so background checks keep the old settings until every question is answered.
+  exclusively(() => {
+    const state = old?.term === config.term ? loadState() : newState();
+    saveConfig(config);
+    writeJson(paths.state, { ...state, done: false, pending: null });
+  });
+  await sendTest(config).catch((error) => console.log(`The test alert failed: ${messageOf(error)}`));
+  console.log(`No alert on your ${platform.computer}? ${platform.alertHelp}\n`);
+  return config;
 }
 
 async function login(config: Config): Promise<void> {

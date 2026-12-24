@@ -1,7 +1,6 @@
+import { confirm, group, text, type CommonOptions } from '@clack/prompts';
 import { newTopic } from './config.ts';
 import { ConfigSchema, type Config } from './types.ts';
-
-export type Ask = (question: string) => Promise<string>;
 
 /** The term most likely to be awaiting grades: marks for a term keep posting into the month after it. */
 export function likelyTerm(now: Date): string {
@@ -23,28 +22,33 @@ export function parseCourses(text: string): string[] | null {
   return [...new Set(courses.map((match) => `${match?.[1]} ${match?.[2]}`.toUpperCase()))];
 }
 
-const parseYesNo = (text: string): boolean | null => {
-  if (/^y(es)?$/i.test(text.trim())) return true;
-  return /^no?$/i.test(text.trim()) ? false : null;
-};
-
-async function askUntil<T>(ask: Ask, question: string, fallback: T, parse: (text: string) => T | null): Promise<T> {
-  for (;;) {
-    const text = await ask(question);
-    if (!text.trim()) return fallback;
-    const value = parse(text);
-    if (value !== null) return value;
-    question = `Sorry, I didn't understand that. ${question.replace(/^Sorry.*?that\. /, '')}`;
-  }
-}
-
 /** Ask for everything needed. An existing private phone topic is kept, so the phone stays subscribed. */
-export async function askSettings(ask: Ask, old: Config | null, browser: Config['browser'], now = new Date()): Promise<Config> {
+export async function askSettings(old: Config | null, browser: Config['browser'], now = new Date(), io: CommonOptions = {}): Promise<Config> {
   const suggested = likelyTerm(now);
-  const term = await askUntil(ask, `Term to watch [${suggested}]: `, suggested, parseTerm);
-  const watch = await askUntil(ask, 'Courses, such as CS 135, MATH 137 [all of them]: ', [], parseCourses);
-  const phone = await askUntil(ask, 'Send alerts to your phone too, with the free ntfy app? [y/N]: ', false, parseYesNo);
-  const showGrades = await askUntil(ask, 'Show the grade itself in alerts? [Y/n]: ', true, parseYesNo);
-  const ntfyTopic = phone ? old?.ntfyTopic ?? newTopic() : null;
-  return ConfigSchema.parse({ ...old, term, watch, browser, showGrades, ntfyTopic });
+  const { term, watch, phone, showGrades } = await group({
+    term: () => text({
+      ...io,
+      message: 'Which term?',
+      placeholder: suggested,
+      defaultValue: suggested,
+      validate: (value) => (value && !parseTerm(value) ? 'Type a season and year, such as Fall 2026.' : undefined),
+    }),
+    watch: () => text({
+      ...io,
+      message: 'Which courses? Leave empty for all of them.',
+      placeholder: 'CS 135, MATH 137',
+      defaultValue: '',
+      validate: (value) => (value && !parseCourses(value) ? 'Type course codes separated by commas, such as CS 135, MATH 137.' : undefined),
+    }),
+    phone: () => confirm({ ...io, message: 'Send alerts to your phone too, with the free ntfy app?', initialValue: false }),
+    showGrades: () => confirm({ ...io, message: 'Show the grade itself in alerts?' }),
+  }, { onCancel: () => { throw new Error('Setup cancelled. Nothing was changed.'); } });
+  return ConfigSchema.parse({
+    ...old,
+    term: parseTerm(term),
+    watch: parseCourses(watch),
+    browser,
+    showGrades,
+    ntfyTopic: phone ? old?.ntfyTopic ?? newTopic() : null,
+  });
 }

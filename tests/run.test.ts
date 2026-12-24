@@ -80,16 +80,20 @@ test('a hung browser is recorded as a failure', async () => {
 
 test('the lock has one owner and is freed when its process is killed', async () => {
   const files = new URL('../src/files.ts', import.meta.url).href;
+  // The child keeps the release function, as a real check does. Otherwise the lock could be garbage collected.
   const child = spawn(process.execPath, ['--input-type=module', '-e',
-    `import { acquireLock } from '${files}'; console.log(Boolean(acquireLock(process.argv[1]))); setInterval(() => {}, 1000);`,
+    `import { acquireLock } from '${files}'; const release = acquireLock(process.argv[1]); console.log(release !== null); setInterval(() => release, 1000);`,
     paths.lock], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const [line] = await once(child.stdout, 'data');
-  assert.equal(String(line).trim(), 'true');
-  assert.equal(acquireLock(paths.lock), null);
-  assert.equal(await go(false, read('', '')), null);
-
-  child.kill('SIGKILL');
-  await once(child, 'exit');
+  const exited = once(child, 'exit');
+  try {
+    const [line] = await once(child.stdout, 'data');
+    assert.equal(String(line).trim(), 'true');
+    assert.equal(acquireLock(paths.lock), null);
+    assert.equal(await go(false, read('', '')), null);
+  } finally {
+    child.kill('SIGKILL');
+    await exited;
+  }
   const release = acquireLock(paths.lock);
   assert.ok(release);
   release();
